@@ -55,6 +55,7 @@
       "google-chrome"
       "maccy"
       "opensuperwhisper"
+      "paper-design"
       "rectangle"
       "tailscale-app"
       "automic-vault/isotopes/automic-vault"

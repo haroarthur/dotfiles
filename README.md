@@ -170,13 +170,15 @@ because Herdr keeps sockets, logs and sessions beside it.
 
 ### Mac apps
 
-Three casks on the Mac are apps, not tools, and each needs a person after the rebuild:
+Four casks on the Mac are apps, not tools, and each needs a person after the rebuild:
 
 - **OpenSuperWhisper** is local Whisper dictation. Grant it the microphone and accessibility
   permissions by hand in System Settings.
 - **Automic Vault** hardens the credentials command-line tools read. Installing it hardens nothing.
   Start with the read-only `av scan`, then harden tools one at a time, `gh` and `gcloud` last,
   because unattended jobs use them.
+- **Paper** (`paper-design`) is a design app that agents can drive over MCP. Open it, sign in, then
+  enable MCP in its "Connect your agent" dialog and choose "Add to Claude Code".
 - **Tailscale** (`tailscale-app`) reaches this Mac from a phone. Nothing signs in for you; see
   [Reaching the Mac from a phone](#reaching-the-mac-from-a-phone).
 
