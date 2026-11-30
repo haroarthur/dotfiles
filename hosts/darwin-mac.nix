@@ -47,7 +47,12 @@
     onActivation.extraFlags = [ "--force" ];
     # Listed so cleanup never untaps it; nix-homebrew leaves taps mutable, so it needs no flake input.
     taps = [ "automic-vault/isotopes" ];
-    brews = [ "herdr" ];
+    brews = [
+      "herdr"
+      # Keg-only: its ffmpeg reaches PATH only through a hand `brew link --force`.
+      "ffmpeg-full"
+      "whisper.cpp"
+    ];
     casks = [
       "wezterm"
       "claude-code"
