@@ -44,6 +44,16 @@ cc_alias() {
   local got; got="$("$pane_shell" -i -c 'alias cc' 2>/dev/null | tail -1 | sed -e "s/^alias //" -e "s/^cc=//" -e "s/^'//" -e "s/'$//")"
   echo "${got:-unset}"; [ "$got" = 'claude --dangerously-skip-permissions' ]
 }
+# ls-remote reads origin without touching the clone; only the Mac stamps its live generation's commit.
+applied() {
+  local main head live=
+  main="$(GIT_TERMINAL_PROMPT=0 git -C "$HOME/.dotfiles" ls-remote origin refs/heads/main | cut -f1)"
+  [ -n "$main" ] || { echo "origin/main unreachable"; return 1; }
+  head="$(git -C "$HOME/.dotfiles" rev-parse HEAD)"
+  [ "$darwin" = no ] || live="$(darwin-version --configuration-revision 2>/dev/null || echo unknown)"
+  echo "main ${main:0:7}, clone ${head:0:7}${live:+, live ${live:0:7}}"
+  [ "$head" = "$main" ] && [ "${live:-$main}" = "$main" ]
+}
 server_pid() { local p; p="$(systemctl --user show -p MainPID --value herdr.service)"; [ "${p:-0}" != 0 ] && echo "$p"; }
 server_exe() { readlink "/proc/$(server_pid)/exe"; }
 same_binary() { [ "$(readlink -f "$(command -v herdr)")" = "$(server_exe)" ]; }
@@ -121,6 +131,7 @@ section "home"
 check generation "this host activates no Home Manager generation" test -n "$gen"
 [ -z "$gen" ] || advise packing "the generation packages claude - agent harnesses belong to their installers" test ! -e "$gen/home-path/bin/claude"
 check .dotfiles "absent - this is the lived-in home" rev "$HOME/.dotfiles"
+advise "applied main" "not the newest main - ./rebuild.sh (./rebuild-mac.sh on a Mac) pulls and applies it" applied
 for s in bootstrap.sh bootstrap-mac.sh; do check "$s" "missing or not executable (chmod +x)" test -x "$HOME/.dotfiles/$s"; done
 check windows.ps1 "missing from ~/.dotfiles" test -f "$HOME/.dotfiles/windows.ps1"
 phase2 .agents "clone haroarthur/agents to ~/.agents - it is private, so it waits for the login" agents_checkout

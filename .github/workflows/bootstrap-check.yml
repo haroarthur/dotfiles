@@ -60,6 +60,11 @@ jobs:
         with:
           path: dotfiles
 
+      # The image ships dozens of brews a fresh Mac lacks, and cleanup "check" (hosts/darwin-mac.nix)
+      # aborts the first switch on every one it does not declare.
+      - name: empty the image's Homebrew
+        run: brew bundle cleanup --force --file=/dev/null
+
       - name: bootstrap-mac.sh
         run: ./dotfiles/bootstrap-mac.sh
 
