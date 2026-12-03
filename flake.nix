@@ -10,6 +10,8 @@
     home-manager.url = "github:nix-community/home-manager/release-26.05";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
+    # Its own nixpkgs on purpose: it builds with a Go newer than ours carries.
+    runner-up.url = "github:kunchenguid/runner-up/v0.1.13";
   };
 
   outputs =
@@ -20,6 +22,7 @@
       nix-darwin,
       nix-homebrew,
       home-manager,
+      runner-up,
     }:
     let
       linux = "x86_64-linux";
@@ -44,7 +47,10 @@
           {
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
-            home-manager.extraSpecialArgs = { inherit user; };
+            home-manager.extraSpecialArgs = {
+              inherit user;
+              runner-up = runner-up.packages.aarch64-darwin.default;
+            };
             home-manager.users.${user} = import ./hosts/mac.nix;
           }
         ];

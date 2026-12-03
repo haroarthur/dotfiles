@@ -4,8 +4,9 @@ A bootstrap for two machines: a Windows notebook running WSL Ubuntu, and a Mac. 
 `~/.dotfiles` brings either one up from nothing - Nix, Home Manager, the shell, the terminal, the
 editor, the agent tooling - and stays the place they are changed from afterwards.
 
-It is one flake, two host compositions and a handful of hand-run scripts. One job runs on a timer:
-the Mac's [transcript archive](#claude-transcript-archive).
+It is one flake, two host compositions and a handful of hand-run scripts. One job runs on a timer,
+the Mac's [transcript archive](#claude-transcript-archive), and one service runs all the time, the Mac's
+[runner-up coordinator](#github-actions-jobs-on-the-mac).
 
 ## What is in it
 
@@ -13,7 +14,7 @@ the Mac's [transcript archive](#claude-transcript-archive).
 | --- | --- |
 | `flake.nix` | The two configurations and the checks that gate a switch. Its one `user =` line names the account; every configuration name and home path derives from it |
 | `hosts/` | One file per machine - `wsl-ubuntu.nix`, `mac.nix` + `darwin-mac.nix` - plus `common.nix` for what they share |
-| `pkgs/` | What the hosts compose: the shared shell, the WSL host's floor (Herdr, the host `systemctl`, the no-mistakes drop-in) and the Mac's transcript archive |
+| `pkgs/` | What the hosts compose: the shared shell, the WSL host's floor (Herdr, the host `systemctl`, the no-mistakes drop-in), the Mac's transcript archive and its runner-up coordinator |
 | `home/` | Authored files the home takes: the agent rulebook, nvim and WezTerm as live links; Claude and Cursor policy merged into writable settings; Pi and Herdr seeds the programs then own |
 | `bootstrap.sh` / `bootstrap-mac.sh` | A fresh machine, from nothing to a built home |
 | `rebuild.sh` / `rebuild-mac.sh` | A later change to a machine already running this |
@@ -212,6 +213,27 @@ Set it up once, at the Mac, after the rebuild:
 
 To restore a month:
 `zstd -dc claude-transcripts-YYYY-MM.tar.zst | tar -x -C <dir>`.
+
+### GitHub Actions jobs on the Mac
+
+[runner-up](https://github.com/kunchenguid/runner-up) runs GitHub Actions jobs on the Mac, each in a
+fresh Linux guest from Apple's [container](https://github.com/apple/container) tool that is deleted
+when the job ends. [pkgs/runner-up.nix](pkgs/runner-up.nix) installs runner-up from its flake and runs
+its coordinator as a LaunchAgent; the `container` brew starts its own service at login.
+
+- **The setup file is not in this repository**, because it names the repositories it serves. It is
+  `~/Library/Application Support/runner-up/config.json`, and the coordinator stays idle until it
+  exists. Make it with `runner-up init --repo OWNER/REPO --pool LABEL`, then
+  `runner-up machine add mac --provider container --image IMAGE --place-cores 2 --place-memory 6144`,
+  and check it with `runner-up check-config`. A running coordinator applies an edit without a restart.
+- **Jobs ask for the pool** with `runs-on: LABEL`. Jobs from forks' pull requests are refused.
+- **The sign-in is `gh`'s.** The coordinator asks `gh auth token` about hourly and stores no token.
+  The account needs admin rights on each repository it serves.
+- `runner-up status` lists the places and waiting jobs; the log is `~/Library/Logs/runner-up.log`.
+
+Once, after the first rebuild, install the Linux kernel the guests boot:
+`container system kernel set --recommended`. Each repository builds its own guest image with
+`container build`; runner-up's README lists what the image needs.
 
 ### Reaching the Mac from a phone
 
