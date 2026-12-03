@@ -19,8 +19,9 @@ fi
 # switch points the system profile at the new generation before its checks run, so a failed check
 # (an undeclared Homebrew install, say) would leave a half-applied system; check first changes nothing.
 # --inputs-from: the nix-darwin this flake locks, the same way bootstrap-mac.sh resolves it.
+# nix by path: a Terminal opened from another shell keeps nix-darwin's set-environment guard, not its PATH.
 darwin_rebuild() {
-  sudo "$(command -v nix)" run --no-update-lock-file --inputs-from "$DIR" nix-darwin#darwin-rebuild -- "$1" --flake "$DIR#mac"
+  sudo /nix/var/nix/profiles/default/bin/nix run --no-update-lock-file --inputs-from "$DIR" nix-darwin#darwin-rebuild -- "$1" --flake "$DIR#mac"
 }
 darwin_rebuild check
 darwin_rebuild switch
