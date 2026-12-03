@@ -42,13 +42,19 @@
   homebrew = {
     enable = true;
     # Leave onActivation.upgrade at its false default: rebuilds must not upgrade installed brews.
-    onActivation.cleanup = "uninstall"; # not zap: zap deletes a cask's config dirs, Claude's included
+    # check, not uninstall: an undeclared install aborts the switch before it changes anything, and
+    # names itself, instead of being uninstalled. Anything kept by hand must be listed below.
+    onActivation.cleanup = "check";
     onActivation.autoUpdate = false; # bumps are attended
     onActivation.extraFlags = [ "--force" ];
-    # Listed so cleanup never untaps it; nix-homebrew leaves taps mutable, so it needs no flake input.
-    taps = [ "automic-vault/isotopes" ];
+    # nix-homebrew leaves taps mutable, so these need no flake input.
+    taps = [
+      "automic-vault/isotopes"
+      "infinitary-labs/tap"
+    ];
     brews = [
       "herdr"
+      "blueutil"
       # Keg-only: its ffmpeg reaches PATH only through a hand `brew link --force`.
       "ffmpeg-full"
       "whisper.cpp"
@@ -60,13 +66,23 @@
     ];
     casks = [
       "wezterm"
+      "claude"
       "claude-code"
       # Driven by chrome-devtools-axi.
       "google-chrome"
       "maccy"
+      # brew bundle batch-installs plain casks without --cask, where onedrive resolves to the Linux-only
+      # onedrive-cli formula. A cask with args installs alone with --cask; it ships a checksum, so
+      # require_sha changes nothing else. The full token does not help: bundle strips homebrew/cask/.
+      {
+        name = "onedrive";
+        args.require_sha = true;
+      }
       "opensuperwhisper"
       "paper-design"
       "rectangle"
+      "spotify"
+      "steam"
       "tailscale-app"
       "automic-vault/isotopes/automic-vault"
     ];

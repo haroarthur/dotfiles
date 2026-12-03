@@ -123,7 +123,7 @@ These steps are for a Mac; on Linux or WSL, leave out `UseKeychain` and `--apple
 ```sh
 ./doctor.sh          # what does this machine look like? read-only, changes nothing
 ./install-tools.sh   # run every installer the packing deliberately does not carry
-./rebuild.sh         # apply a change to this host   (./rebuild-mac.sh on a Mac)
+./rebuild.sh         # apply origin/main to this host (./rebuild-mac.sh on a Mac)
 nix flake check      # prove a change without switching to it
 ```
 
@@ -137,6 +137,16 @@ is idempotent, so re-running it is the repair, and a failure names the step to r
 **`rebuild.sh`** builds the `wsl-ubuntu-safe` guard ([flake.nix](flake.nix)) before
 `home-manager switch`: a profile without Herdr's units or the pane shell would stop every agent
 pane. Nothing overrides it; a hand-run `home-manager switch` goes around it.
+
+**Both rebuild scripts apply `origin/main`**, not whatever the clone last pulled: they fetch it and
+fast-forward `~/.dotfiles` first, and rerun themselves when the pull changed them. They refuse a clone
+that is off `main`, has uncommitted changes or has commits `main` lacks. `rebuild-mac.sh` then runs
+`darwin-rebuild check` before `switch`, so a failed check changes nothing. The doctor's `applied main`
+line warns while the clone, or the Mac's live system, is not at `origin/main`.
+
+**Every Homebrew install on the Mac is listed** in [hosts/darwin-mac.nix](hosts/darwin-mac.nix), hand
+installs included. Its cleanup is `check`: a rebuild uninstalls nothing, and stops on an unlisted tap,
+brew or cask, naming it. Add it to the list, or `brew uninstall` it, and run the rebuild again.
 
 **`nix flake check`** builds the WSL generation, runs that guard and the transcript archive test, and
 evaluates the Mac; CI runs it on every pull request and push to `main`. The full bootstrap on clean runners
