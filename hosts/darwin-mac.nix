@@ -71,9 +71,13 @@
       # Driven by chrome-devtools-axi.
       "google-chrome"
       "maccy"
-      # Full token: brew bundle batch-installs casks without --cask, and bare onedrive is an alias of
-      # the Linux-only onedrive-cli formula.
-      "homebrew/cask/onedrive"
+      # brew bundle batch-installs plain casks without --cask, where onedrive resolves to the Linux-only
+      # onedrive-cli formula. A cask with args installs alone with --cask; it ships a checksum, so
+      # require_sha changes nothing else. The full token does not help: bundle strips homebrew/cask/.
+      {
+        name = "onedrive";
+        args.require_sha = true;
+      }
       "opensuperwhisper"
       "paper-design"
       "rectangle"
