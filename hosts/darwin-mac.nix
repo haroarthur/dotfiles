@@ -71,7 +71,9 @@
       # Driven by chrome-devtools-axi.
       "google-chrome"
       "maccy"
-      "onedrive"
+      # Full token: brew bundle batch-installs casks without --cask, and bare onedrive is an alias of
+      # the Linux-only onedrive-cli formula.
+      "homebrew/cask/onedrive"
       "opensuperwhisper"
       "paper-design"
       "rectangle"
