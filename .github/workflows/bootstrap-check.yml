@@ -51,6 +51,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
+      # The switch never refreshes an existing formula API cache (onActivation.autoUpdate is off), so
+      # without this it installs the formulae of the image's build date, not today's.
+      - name: drop the image's Homebrew API cache
+        run: rm -rf "$HOME/Library/Caches/Homebrew/api"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: dotfiles
