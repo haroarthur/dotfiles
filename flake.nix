@@ -10,6 +10,13 @@
     home-manager.url = "github:nix-community/home-manager/release-26.05";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
+    # nix-homebrew pins Homebrew 7.0.15, but container's post-install writes under /opt/homebrew/libexec,
+    # which Homebrew's sandbox allows from 7.0.16; drop this and nix-homebrew.package below once
+    # nix-homebrew pins 7.0.16. 7.0.18 is the newest whose bin/brew matches nix-homebrew's launcher.
+    brew-src = {
+      url = "github:Homebrew/brew/7.0.18";
+      flake = false;
+    };
     # Its own nixpkgs on purpose: it builds with a Go newer than ours carries.
     runner-up.url = "github:kunchenguid/runner-up/v0.1.13";
   };
@@ -21,6 +28,7 @@
       nixpkgs-linux,
       nix-darwin,
       nix-homebrew,
+      brew-src,
       home-manager,
       runner-up,
     }:
@@ -43,6 +51,12 @@
         modules = [
           ./hosts/darwin-mac.nix
           nix-homebrew.darwinModules.nix-homebrew
+          {
+            nix-homebrew.package = brew-src // {
+              name = "brew-7.0.18";
+              version = "7.0.18";
+            };
+          }
           home-manager.darwinModules.home-manager
           {
             home-manager.useGlobalPkgs = true;
