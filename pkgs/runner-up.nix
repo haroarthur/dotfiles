@@ -5,7 +5,8 @@
   ...
 }:
 
-# Owns the Mac's runner-up coordinator, which runs GitHub Actions jobs in Apple container guests here.
+# Owns the Mac's runner-up coordinator, which runs GitHub Actions jobs in Apple container guests here,
+# and the login agent that starts container's services for it.
 # runner-up comes from its flake, not its install.sh, because the switch that loads this agent must
 # also bring the binary it runs; the setup file is not here because it names private repositories.
 
@@ -37,6 +38,23 @@ in
       AbandonProcessGroup = true;
       StandardOutPath = "${home}/Library/Logs/runner-up.log";
       StandardErrorPath = "${home}/Library/Logs/runner-up.log";
+    };
+  };
+
+  # container registers its services in the launchd domain that starts it, and `container system status`
+  # looks in the login one (gui/), so an agent; `system start` exits once they answer, so no KeepAlive.
+  launchd.agents.container = {
+    enable = true;
+    config = {
+      ProgramArguments = [
+        "/opt/homebrew/bin/container"
+        "system"
+        "start"
+        "--disable-kernel-install"
+      ];
+      RunAtLoad = true;
+      StandardOutPath = "${home}/Library/Logs/container.log";
+      StandardErrorPath = "${home}/Library/Logs/container.log";
     };
   };
 }
