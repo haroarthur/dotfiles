@@ -141,7 +141,7 @@ pane. Nothing overrides it; a hand-run `home-manager switch` goes around it.
 **Both rebuild scripts apply `origin/main`**, not whatever the clone last pulled: they fetch it and
 fast-forward `~/.dotfiles` first, and rerun themselves when the pull changed them. They refuse a clone
 that is off `main`, has uncommitted changes or has commits `main` lacks. `rebuild-mac.sh` then runs
-`darwin-rebuild check` before `switch`, so a failed check changes nothing. The doctor's `applied main`
+`darwin-rebuild switch`, whose checks run before it changes anything. The doctor's `applied main`
 line warns while the clone, or the Mac's live system, is not at `origin/main`.
 
 **Every Homebrew install on the Mac is listed** in [hosts/darwin-mac.nix](hosts/darwin-mac.nix), hand

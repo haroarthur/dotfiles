@@ -58,11 +58,9 @@
       # Keg-only: its ffmpeg reaches PATH only through a hand `brew link --force`.
       "ffmpeg-full"
       "whisper.cpp"
-      # Apple's Linux guests for runner-up's places; its service runs `container system start` at login.
-      {
-        name = "container";
-        start_service = true;
-      }
+      # Apple's Linux guests for runner-up's places, started by pkgs/runner-up.nix's agent: `brew services`
+      # under the activation's sudo starts it in user/501 and fails on every later rebuild.
+      "container"
     ];
     casks = [
       "wezterm"
