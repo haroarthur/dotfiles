@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Owns every later change to the Mac, from the registered clone at ~/.dotfiles: bring it to origin/main,
-# run nix-darwin's checks, then switch.
+# then switch.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 [ "$(uname -s)" = Darwin ] || { echo "rebuild-mac.sh is for macOS only" >&2; exit 1; }
@@ -16,12 +16,8 @@ if [ "$(git -C "$DIR" rev-parse HEAD)" != "$(git -C "$DIR" rev-parse FETCH_HEAD)
   exec "$DIR/rebuild-mac.sh" "$@"
 fi
 
-# switch points the system profile at the new generation before its checks run, so a failed check
-# (an undeclared Homebrew install, say) would leave a half-applied system; check first changes nothing.
+# No darwin-rebuild check pass: activate's `#!/usr/bin/env -i` drops its checkActivation=1, so check
+# activates everything (nix-darwin#1700). switch runs the same checks before it changes anything.
 # --inputs-from: the nix-darwin this flake locks, the same way bootstrap-mac.sh resolves it.
 # nix by path: a Terminal opened from another shell keeps nix-darwin's set-environment guard, not its PATH.
-darwin_rebuild() {
-  sudo /nix/var/nix/profiles/default/bin/nix run --no-update-lock-file --inputs-from "$DIR" nix-darwin#darwin-rebuild -- "$1" --flake "$DIR#mac"
-}
-darwin_rebuild check
-darwin_rebuild switch
+sudo /nix/var/nix/profiles/default/bin/nix run --no-update-lock-file --inputs-from "$DIR" nix-darwin#darwin-rebuild -- switch --flake "$DIR#mac"
