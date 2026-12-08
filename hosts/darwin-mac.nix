@@ -10,6 +10,9 @@
   # enableZshIntegration only reaches /etc/zshrc, which a non-interactive login shell skips.
   environment.systemPath = lib.mkOrder 1100 [ "/opt/homebrew/bin" ];
 
+  # Homebrew reads this on every run; declared here so analytics stay off without a one-time `brew analytics off`.
+  environment.variables.HOMEBREW_NO_ANALYTICS = "1";
+
   nixpkgs.config.allowUnfree = true;
   nixpkgs.hostPlatform = "aarch64-darwin";
 
