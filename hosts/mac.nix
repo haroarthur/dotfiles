@@ -9,6 +9,7 @@
 {
   nix.enable = false; # Determinate Nix manages the daemon
   nixpkgs.hostPlatform = "aarch64-darwin";
+  networking.hostName = "Arthurs-MacBook-Pro";
   system.primaryUser = user;
   system.stateVersion = 6;
   users.users.${user}.home = "/Users/${user}";
@@ -82,8 +83,14 @@
         ];
         # gcloud needs python3 3.10 or newer, and /usr/bin/python3 is a stub until the Xcode tools are
         # installed. mcf-lake's dashboard venv also runs on this one.
-        home.packages = [ pkgs.python3 ];
-        programs.zsh.enable = true;
+        home.packages = [
+          pkgs.nerd-fonts.hack
+          pkgs.python3
+        ];
+        programs.zsh = {
+          enable = true;
+          shellAliases.".." = "cd ..";
+        };
       };
   };
 }
