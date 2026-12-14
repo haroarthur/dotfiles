@@ -1,4 +1,4 @@
-# Builds the Linux home and evaluates the Mac; --no-update-lock-file keeps the run on the committed lock.
+# --no-update-lock-file keeps the run on the committed lock.
 name: flake check
 
 on:

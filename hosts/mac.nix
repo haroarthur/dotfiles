@@ -6,8 +6,6 @@
   ...
 }:
 
-# The Mac: macOS settings, the Homebrew list and the Home Manager user.
-
 {
   nix.enable = false; # Determinate Nix manages the daemon
   nixpkgs.hostPlatform = "aarch64-darwin";

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Brings this machine to origin/main of ~/.dotfiles: Nix if missing, the host switch, then the tools that
-# ship their own installers.
 set -euo pipefail
 dir="$HOME/.dotfiles"
 die() {

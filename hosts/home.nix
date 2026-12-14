@@ -5,8 +5,6 @@
   ...
 }:
 
-# The home both hosts share: tools, session variables, the agent rulebook and Claude's settings.
-
 let
   rulebook = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles/home/AGENTS.md";
 in

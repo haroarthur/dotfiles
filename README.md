@@ -17,8 +17,14 @@ Cloud SDK, plus the agent rulebook and Claude's settings. Your own apps stay out
 
 ## A new machine
 
-On Windows, first run `windows.ps1` in an administrator PowerShell, reboot, open Ubuntu and create the
-account. Then, on the Mac or in Linux:
+On Windows, first run `windows.ps1` from an administrator PowerShell, then reboot, open Ubuntu and
+create the account:
+
+```powershell
+irm https://raw.githubusercontent.com/haroarthur/dotfiles/main/windows.ps1 | iex
+```
+
+Then, on the Mac or in Linux:
 
 ```sh
 curl -fsSL https://install.determinate.systems/nix | sh -s -- install --no-confirm
@@ -41,6 +47,11 @@ Linux home and evaluating the Mac.
 
 On the Mac, Homebrew installs what `hosts/mac.nix` lists and leaves everything else alone: a rebuild
 never upgrades, stops on or removes an app the list does not name.
+
+## Mac apps that need a hand step
+
+- Tailscale: sign in, and approve its network extension when macOS asks.
+- OneDrive: sign in.
 
 ## GitHub Actions jobs on the Mac
 

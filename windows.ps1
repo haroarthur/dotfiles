@@ -1,5 +1,4 @@
-# Installs WSL Ubuntu and writes %USERPROFILE%\.wslconfig. Self-contained, so it runs before any clone
-# exists, and safe to run again.
+# Self-contained, so it runs before any clone exists, and safe to run again.
 
 $ErrorActionPreference = 'Stop'
 $distro = 'Ubuntu-24.04'
