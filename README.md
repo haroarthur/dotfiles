@@ -237,6 +237,8 @@ its coordinator as a LaunchAgent; the `container` brew starts its own service at
   `runner-up machine add mac --provider container --image IMAGE --place-cores 2 --place-memory 6144`,
   and check it with `runner-up check-config`. A running coordinator applies an edit without a restart.
 - **Jobs ask for the pool** with `runs-on: LABEL`. Jobs from forks' pull requests are refused.
+  Active places share one host-cached Linux runner archive across guests and prevent the Mac from
+  idle-sleeping while a job runs.
 - **The sign-in is `gh`'s.** The coordinator asks `gh auth token` about hourly and stores no token.
   The account needs admin rights on each repository it serves.
 - `runner-up status` lists the places and waiting jobs; the log is `~/Library/Logs/runner-up.log`.
