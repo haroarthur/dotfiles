@@ -67,6 +67,8 @@
     ];
     casks = [
       "wezterm"
+      "antigravity"
+      "antigravity-cli"
       "claude"
       "claude-code"
       # Driven by chrome-devtools-axi.
