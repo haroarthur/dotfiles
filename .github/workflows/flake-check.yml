@@ -1,5 +1,4 @@
-# The build gate: builds the WSL generation, runs wsl-ubuntu-safe and evaluates the Mac (flake.nix).
-# --no-update-lock-file keeps flake.lock as committed, so a green run is about this revision.
+# Builds the Linux home and evaluates the Mac; --no-update-lock-file keeps the run on the committed lock.
 name: flake check
 
 on:
