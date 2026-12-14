@@ -9,19 +9,24 @@
 # and the login agent that starts container's services for it.
 # runner-up comes from its flake, not its install.sh, because the switch that loads this agent must
 # also bring the binary it runs; the setup file is not here because it names private repositories.
+# runner-up-reliability.patch stays until upstream caches Linux runner tarballs on the host for Apple
+# container places, bounds runner downloads, and holds a macOS sleep assertion while a place runs.
 
 let
   home = config.home.homeDirectory;
   setup = "${home}/Library/Application Support/runner-up/config.json";
+  patchedRunnerUp = runner-up.overrideAttrs (prev: {
+    patches = (prev.patches or [ ]) ++ [ ./runner-up-reliability.patch ];
+  });
 in
 {
-  home.packages = [ runner-up ];
+  home.packages = [ patchedRunnerUp ];
 
   launchd.agents.runner-up = {
     enable = true;
     config = {
       ProgramArguments = [
-        "${runner-up}/bin/runner-up"
+        "${patchedRunnerUp}/bin/runner-up"
         "serve"
         "--config"
         setup
