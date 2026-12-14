@@ -1,59 +1,89 @@
 {
-  config,
-  pkgs,
   lib,
   user,
+  brew-src,
+  runner-up,
   ...
 }:
 
-# Owns the Mac's Home Manager user: the shared shell and host packages.
-
 {
-  imports = [
-    ./common.nix
-    ../pkgs
-    # Never ../pkgs/shell-wsl.nix: bash as a login shell and the OSC 7 hook are the WSL host's alone.
-    ../pkgs/shell.nix
-    ../pkgs/transcript-archive/module.nix
-    ../pkgs/runner-up.nix
-  ];
+  nix.enable = false; # Determinate Nix manages the daemon
+  nixpkgs.hostPlatform = "aarch64-darwin";
+  system.primaryUser = user;
+  system.stateVersion = 6;
+  users.users.${user}.home = "/Users/${user}";
 
-  home.username = lib.mkDefault user;
-  home.homeDirectory = lib.mkDefault "/Users/${user}";
-  home.stateVersion = "26.05";
+  # nix-darwin's /etc/zshenv replaces PATH, so without this no shell reaches the brews.
+  environment.systemPath = lib.mkOrder 1100 [ "/opt/homebrew/bin" ];
+  environment.variables.HOMEBREW_NO_ANALYTICS = "1";
 
-  # The font belongs here only: on WSL, WezTerm renders on the Windows side, which reads no profile.
-  fonts.fontconfig.enable = true;
-  home.packages = [
-    pkgs.nerd-fonts.hack
-    pkgs.gh
-    # Without the Xcode CLT, /usr/bin/git and python3 are install-dialog stubs (and python3 is 3.9
-    # after); these serve the ~/.agents clone and gcloud (3.10+) on a fresh Mac.
-    pkgs.git
-    pkgs.python3
-    # What the quality gate and the authored skills reach for.
-    pkgs.sqlfluff
-    pkgs.shellcheck
-  ];
+  system.defaults = {
+    NSGlobalDomain = {
+      AppleInterfaceStyle = "Dark";
+      KeyRepeat = 2;
+      InitialKeyRepeat = 15;
+      _HIHideMenuBar = true;
+      AppleShowAllExtensions = true;
+    };
+    dock.autohide = true;
+    finder.FXPreferredViewStyle = "Nlsv";
+    finder.CreateDesktop = false;
+    trackpad.Clicking = true;
+  };
 
-  # nixpkgs wraps gh, so a bare `gh auth setup-git` records the hidden store path of `.gh-wrapped`,
-  # which a gh bump and the next garbage collection delete. This makes it record plain `gh`.
-  home.sessionVariables.GH_PATH = "gh";
+  nix-homebrew = {
+    enable = true;
+    inherit user;
+    # Takes over a Homebrew already at /opt/homebrew instead of refusing it.
+    autoMigrate = true;
+    # container's post-install writes under /opt/homebrew/libexec, which Homebrew's sandbox allows only
+    # from 7.0.16, newer than nix-homebrew's pin; 7.0.18 is the newest that fits nix-homebrew's launcher.
+    package = brew-src // {
+      name = "brew-7.0.18";
+      version = "7.0.18";
+    };
+  };
 
-  # 180 days instead of Claude's 30, so the self-learning loop has its transcripts.
-  home.activation.claudeTranscriptRetention = lib.hm.dag.entryAfter [ "manageProgramSettings" ] ''
-    claude_settings="${config.home.homeDirectory}/.claude/settings.json"
-    claude_tmp="$(${pkgs.coreutils}/bin/mktemp "$claude_settings.XXXXXX")"
-    if ! ${pkgs.jq}/bin/jq '.cleanupPeriodDays = 180' "$claude_settings" > "$claude_tmp"; then
-      ${pkgs.coreutils}/bin/rm -f -- "$claude_tmp"
-      echo "Cannot set cleanupPeriodDays in $claude_settings" >&2
-      exit 1
-    fi
-    if ! ${pkgs.diffutils}/bin/cmp -s -- "$claude_settings" "$claude_tmp"; then
-      run ${pkgs.coreutils}/bin/chmod 0644 "$claude_tmp"
-      run ${pkgs.coreutils}/bin/mv -f -- "$claude_tmp" "$claude_settings"
-    else
-      ${pkgs.coreutils}/bin/rm -f -- "$claude_tmp"
-    fi
-  '';
+  homebrew = {
+    enable = true;
+    # "none" leaves every app this list does not name alone: a rebuild neither stops on it nor removes it.
+    onActivation.cleanup = "none";
+    # Takes over an app that was installed outside Homebrew instead of failing on it.
+    onActivation.extraFlags = [ "--force" ];
+    brews = [
+      "container"
+      "ffmpeg"
+    ];
+    casks = [
+      "antigravity"
+      "antigravity-cli"
+      "claude-code"
+      "google-chrome"
+      # Bundle installs plain casks in one batch without --cask, where onedrive resolves to a Linux-only
+      # formula; a cask with args installs alone with --cask.
+      {
+        name = "onedrive";
+        args.require_sha = true;
+      }
+      "tailscale-app"
+    ];
+  };
+
+  home-manager = {
+    useGlobalPkgs = true;
+    useUserPackages = true;
+    extraSpecialArgs = { inherit user runner-up; };
+    users.${user} =
+      { pkgs, ... }:
+      {
+        imports = [
+          ./home.nix
+          ../pkgs/runner-up.nix
+        ];
+        # gcloud needs python3 3.10 or newer, and /usr/bin/python3 is a stub until the Xcode tools are
+        # installed. mcf-lake's dashboard venv also runs on this one.
+        home.packages = [ pkgs.python3 ];
+        programs.zsh.enable = true;
+      };
+  };
 }
