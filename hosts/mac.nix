@@ -59,8 +59,7 @@
       "antigravity-cli"
       "claude-code"
       "google-chrome"
-      # Bundle installs plain casks in one batch without --cask, where onedrive resolves to a Linux-only
-      # formula; a cask with args installs alone with --cask.
+      # A cask with args installs alone with --cask; a batch would resolve onedrive to a Linux-only formula.
       {
         name = "onedrive";
         args.require_sha = true;

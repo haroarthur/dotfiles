@@ -5,10 +5,7 @@
   ...
 }:
 
-# Owns the Mac's runner-up coordinator and the login agent that starts container's services for it.
-# runner-up comes from its flake, not its install.sh: the switch that loads this agent must also bring the binary it runs.
-# runner-up-reliability.patch stays until upstream caches Linux runner tarballs for Apple container places,
-# bounds runner downloads and holds a sleep assertion while a place runs.
+# From its flake, not install.sh: the switch that loads this agent must also bring the binary it runs.
 
 let
   home = config.home.homeDirectory;
@@ -43,8 +40,7 @@ in
     };
   };
 
-  # container registers its services in the launchd domain that starts it, and `container system status`
-  # looks in the login one (gui/), so an agent; `system start` exits once they answer, so no KeepAlive.
+  # An agent in the login domain, where `container system status` looks; no KeepAlive, as `system start` exits.
   launchd.agents.container = {
     enable = true;
     config = {
