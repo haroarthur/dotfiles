@@ -1,7 +1,5 @@
 { user, ... }:
 
-# The Linux home, the same under WSL and on a directly booted distro.
-
 {
   imports = [ ./home.nix ];
 
