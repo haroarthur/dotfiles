@@ -5,6 +5,7 @@ Home configuration for a Mac (nix-darwin and Home Manager) and Linux (one Home M
 
 - Personal apps never go in the dotfiles, and a rebuild never uninstalls an app the dotfiles do not list.
 - Use official installers for tools that ship them and host packages for plain packages; keep custom Nix integration only where there is a concrete blocker, named in the file that keeps it
+- Flake inputs track release branches or tags, never a trunk; `flake.lock` pins the exact revisions
 - Nothing WSL-only goes in [hosts/linux.nix](hosts/linux.nix). [windows.ps1](windows.ps1) stays one self-contained file that reads no sibling
 - Every PR body reports the total Nix+shell line count before and after, computed as `git ls-files '*.nix' '*.sh' | xargs wc -l | tail -1`; never claim "lean" unless that number went down
 - Comments carry only a non-obvious reason - a workaround, a constraint, a surprising behaviour - in as few lines as it takes. No history, no steps, no restated code

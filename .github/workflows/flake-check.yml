@@ -1,4 +1,3 @@
-# --no-update-lock-file keeps the run on the committed lock.
 name: flake check
 
 on:

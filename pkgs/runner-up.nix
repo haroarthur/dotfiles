@@ -5,12 +5,10 @@
   ...
 }:
 
-# Owns the Mac's runner-up coordinator, which runs GitHub Actions jobs in Apple container guests here,
-# and the login agent that starts container's services for it.
-# runner-up comes from its flake, not its install.sh, because the switch that loads this agent must
-# also bring the binary it runs; the setup file is not here because it names private repositories.
-# runner-up-reliability.patch stays until upstream caches Linux runner tarballs on the host for Apple
-# container places, bounds runner downloads, and holds a macOS sleep assertion while a place runs.
+# Owns the Mac's runner-up coordinator and the login agent that starts container's services for it.
+# runner-up comes from its flake, not its install.sh: the switch that loads this agent must also bring the binary it runs.
+# runner-up-reliability.patch stays until upstream caches Linux runner tarballs for Apple container places,
+# bounds runner downloads and holds a sleep assertion while a place runs.
 
 let
   home = config.home.homeDirectory;
@@ -31,8 +29,7 @@ in
         "--config"
         setup
       ];
-      # gh for the sign-in, read from the login keychain, which is why this is an agent and not a daemon;
-      # container for the guests.
+      # gh reads its sign-in from the login keychain, so this is an agent, not a daemon.
       EnvironmentVariables = {
         HOME = home;
         PATH = "/etc/profiles/per-user/${user}/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin";

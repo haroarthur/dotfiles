@@ -37,8 +37,7 @@
     inherit user;
     # Takes over a Homebrew already at /opt/homebrew instead of refusing it.
     autoMigrate = true;
-    # container's post-install writes under /opt/homebrew/libexec, which Homebrew's sandbox allows only
-    # from 7.0.16, newer than nix-homebrew's pin; 7.0.18 is the newest that fits nix-homebrew's launcher.
+    # container's post-install needs Homebrew 7.0.16 or newer; 7.0.18 is the newest nix-homebrew's launcher accepts.
     package = brew-src // {
       name = "brew-7.0.18";
       version = "7.0.18";
@@ -81,8 +80,7 @@
           ./home.nix
           ../pkgs/runner-up.nix
         ];
-        # gcloud needs python3 3.10 or newer, and /usr/bin/python3 is a stub until the Xcode tools are
-        # installed. mcf-lake's dashboard venv also runs on this one.
+        # gcloud needs python3 3.10 or newer; /usr/bin/python3 is a stub until the Xcode tools are installed.
         home.packages = [
           pkgs.nerd-fonts.hack
           pkgs.python3
