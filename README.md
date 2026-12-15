@@ -13,7 +13,7 @@ Cloud SDK, plus the agent rulebook and Claude's settings. Your own apps stay out
 | `pkgs/runner-up.nix` | The Mac's [runner-up](https://github.com/kunchenguid/runner-up) coordinator, patched until a release carries the fix |
 | `home/` | The rulebook every agent reads, and Claude's tracked settings |
 | `rebuild.sh` | Brings a machine to `origin/main` |
-| `windows.ps1` | Installs WSL Ubuntu 24.04 and writes `.wslconfig` |
+| `windows.ps1` | Installs WSL Ubuntu 26.04 and writes `.wslconfig` |
 
 ## A new machine
 

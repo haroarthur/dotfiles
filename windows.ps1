@@ -1,7 +1,7 @@
 # Self-contained, so it runs before any clone exists, and safe to run again.
 
 $ErrorActionPreference = 'Stop'
-$distro = 'Ubuntu-24.04'
+$distro = 'Ubuntu-26.04'
 
 # wsl.exe answers in UTF-16, which PowerShell hands over with embedded NULs.
 $installed = wsl.exe --list --quiet 2>$null | ForEach-Object { ($_ -replace "`0", '').Trim() }
