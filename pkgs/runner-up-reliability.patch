@@ -51,6 +51,85 @@ index 0b3956c..bbf1faa 100644
  	cmd.Stdin = strings.NewReader(strconv.Itoa(len(guest)) + "\n" + guest + jit + "\n")
  	cmd.Stdout, cmd.Stderr = out, out
  	if err := cmd.Start(); err != nil {
+diff --git a/internal/agent/container_test.go b/internal/agent/container_test.go
+index 89442d4..03d220c 100644
+--- a/internal/agent/container_test.go
++++ b/internal/agent/container_test.go
+@@ -96,9 +96,28 @@ func startContainerGuest(t *testing.T, dir string, a *AgentRun) (args []string,
+ 	}
+ }
+ 
++// Pins a stand-in runner and caches it where a container place lends it to guests, so starting one downloads nothing.
++func pinStandInRunner(t *testing.T, a *AgentRun) string {
++	t.Helper()
++	key := "linux-" + runnerArch()
++	pinned, ok := runnerSHA256[key]
++	if !ok {
++		t.Skip("no Linux runner release for " + runnerArch())
++	}
++	dir := filepath.Join(a.StateDir, "cache", key)
++	if err := os.MkdirAll(dir, 0o755); err != nil {
++		t.Fatal(err)
++	}
++	release := filepath.Join(dir, runnerTarballName(runnerArch()))
++	runnerSHA256[key] = standInRunner(t, release)
++	t.Cleanup(func() { runnerSHA256[key] = pinned })
++	return release
++}
++
+ func TestContainerGuestGetsTheRegistrationOnlyOnItsInput(t *testing.T) {
+ 	dir := standInContainer(t)
+ 	a := containerPlace(t)
++	release := pinStandInRunner(t, a)
+ 	args, in, stop := startContainerGuest(t, dir, a)
+ 
+ 	b, _ := os.ReadFile(filepath.Join(dir, "args"))
+@@ -122,6 +141,10 @@ func TestContainerGuestGetsTheRegistrationOnlyOnItsInput(t *testing.T) {
+ 	if len(args) < 3 || args[len(args)-3] != a.Image || args[len(args)-2] != "-c" {
+ 		t.Errorf("the guest does not start a program from the place's image: %q", args)
+ 	}
++	// The guest reads the verified runner archive, and only it, from the host.
++	if want := "type=bind,source=" + filepath.Dir(release) + ",target=/opt/runner-up-cache,readonly"; values["--mount"] != want {
++		t.Errorf("container run --mount %q, want %q (%q)", values["--mount"], want, args)
++	}
+ 
+ 	// Its input is a length line and that many bytes of program, then the
+ 	// registration on one line.
+@@ -221,19 +244,10 @@ func TestContainerGuestRunsThePinnedRunnerWithTheForkGuard(t *testing.T) {
+ 		t.Skip("no tar")
+ 	}
+ 	work := t.TempDir()
+-	release := filepath.Join(work, "release.tar.gz")
+-	key := "linux-" + runnerArch()
+-	pinned, had := runnerSHA256[key]
+-	runnerSHA256[key] = standInRunner(t, release)
+-	t.Cleanup(func() {
+-		if had {
+-			runnerSHA256[key] = pinned
+-		} else {
+-			delete(runnerSHA256, key)
+-		}
+-	})
++	place := containerPlace(t)
++	release := pinStandInRunner(t, place)
+ 	dir := standInContainer(t)
+-	args, in, stop := startContainerGuest(t, dir, containerPlace(t))
++	args, in, stop := startContainerGuest(t, dir, place)
+ 	stop()
+ 	bootstrap := args[len(args)-1]
+ 
+@@ -329,8 +343,10 @@ func TestContainerGuestRunsThePinnedRunnerWithTheForkGuard(t *testing.T) {
+ func TestContainerGuestThatNeverStartsFailsThePlace(t *testing.T) {
+ 	standInContainer(t)
+ 	t.Setenv("CONTAINER_FAIL", "1")
++	a := containerPlace(t)
++	pinStandInRunner(t, a)
+ 	var out strings.Builder
+-	err := appleContainerProvider{}.run(context.Background(), containerPlace(t), registration, &out)
++	err := appleContainerProvider{}.run(context.Background(), a, registration, &out)
+ 	if err == nil || !strings.Contains(err.Error(), "no runner") {
+ 		t.Errorf("a guest that never started reported %v (%s)", err, out.String())
+ 	}
 diff --git a/internal/agent/hyperv-guest.py b/internal/agent/hyperv-guest.py
 index 1b400bf..d7654e6 100644
 --- a/internal/agent/hyperv-guest.py
@@ -293,3 +372,225 @@ index cc9e079..08ce89d 100644
  func fileSHA256(path string) (string, error) {
  	f, err := os.Open(path)
  	if err != nil {
+diff --git a/internal/coordinator/github.go b/internal/coordinator/github.go
+index 8d23940..23ea449 100644
+--- a/internal/coordinator/github.go
++++ b/internal/coordinator/github.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"log/slog"
++	"net/http"
+ 	"os"
+ 	"slices"
+ 	"strings"
+@@ -38,10 +39,19 @@ func GhClients(token tokenSource) ClientFactory {
+ 			GitHubConfigURL:     "https://github.com/" + target,
+ 			PersonalAccessToken: t,
+ 			SystemInfo:          scaleset.SystemInfo{System: "runner-up", Version: version.Version, Subsystem: "coordinator"},
+-		})
++		}, scaleset.WithHTTPClient(scaleSetHTTPClient(scaleset.HTTPClientConfig{}, brokerPing)))
+ 	}
+ }
+ 
++// Go's timers stop during sleep, so only a ping drops a broker connection that died meanwhile with the poll waiting on it.
++const brokerPing = 10 * time.Second
++
++func scaleSetHTTPClient(cfg scaleset.HTTPClientConfig, ping time.Duration) *http.Client {
++	c := scaleset.NewHTTPClient(cfg)
++	c.Transport.(*http.Transport).HTTP2 = &http.HTTP2Config{SendPingTimeout: ping, PingTimeout: ping}
++	return c
++}
++
+ // setClient is one scale set's live session.
+ type setClient struct {
+ 	client  *scaleset.Client
+diff --git a/internal/coordinator/github_api.go b/internal/coordinator/github_api.go
+index 28ce314..24386b3 100644
+--- a/internal/coordinator/github_api.go
++++ b/internal/coordinator/github_api.go
+@@ -11,6 +11,7 @@ import (
+ 	"os/exec"
+ 	"strconv"
+ 	"strings"
++	"time"
+ 
+ 	"github.com/kunchenguid/runner-up/internal/plan"
+ )
+@@ -178,6 +179,44 @@ func (a *GithubAPI) RunClosed(ctx context.Context, repo string, id int64) (bool,
+ 	return run.Status == "completed", nil
+ }
+ 
++// A job queued after others of its run started belongs to a run GitHub calls in progress.
++func (a *GithubAPI) QueuedJobs(ctx context.Context, repo string) ([]QueuedJob, error) {
++	var out []QueuedJob
++	for _, status := range []string{"queued", "in_progress"} {
++		var runs struct {
++			WorkflowRuns []struct {
++				ID         int64  `json:"id"`
++				Path       string `json:"path"`
++				HeadBranch string `json:"head_branch"`
++			} `json:"workflow_runs"`
++		}
++		if _, err := a.get(ctx, fmt.Sprintf("/repos/%s/actions/runs?status=%s&per_page=100", repo, status), &runs); err != nil {
++			return nil, err
++		}
++		for _, run := range runs.WorkflowRuns {
++			var jobs struct {
++				Jobs []struct {
++					RunID     int64     `json:"run_id"`
++					Name      string    `json:"name"`
++					Status    string    `json:"status"`
++					Labels    []string  `json:"labels"`
++					CreatedAt time.Time `json:"created_at"`
++				} `json:"jobs"`
++			}
++			if _, err := a.get(ctx, fmt.Sprintf("/repos/%s/actions/runs/%d/jobs?per_page=100", repo, run.ID), &jobs); err != nil {
++				return nil, err
++			}
++			for _, j := range jobs.Jobs {
++				if j.Status == "queued" && j.RunID == run.ID {
++					out = append(out, QueuedJob{RunID: run.ID, Name: j.Name, Labels: j.Labels, CreatedAt: j.CreatedAt,
++						Workflow: repo + "/" + run.Path + "@refs/heads/" + run.HeadBranch})
++				}
++			}
++		}
++	}
++	return out, nil
++}
++
+ // SignIn reads who the token signs in as and the scopes GitHub granted it.
+ func (a *GithubAPI) SignIn(ctx context.Context) (login string, scopes []string, err error) {
+ 	var user struct {
+diff --git a/internal/coordinator/lostjobs.go b/internal/coordinator/lostjobs.go
+new file mode 100644
+index 0000000..26a1caa
+--- /dev/null
++++ b/internal/coordinator/lostjobs.go
+@@ -0,0 +1,73 @@
++package coordinator
++
++import (
++	"context"
++	"slices"
++	"time"
++
++	"github.com/kunchenguid/runner-up/internal/plan"
++)
++
++// GitHub assigns a job only if a poll is open when it, or a later job of its repository, is queued, so unseen jobs are looked up.
++const (
++	lostJobsEvery = 2 * time.Minute
++	lostJobsGrace = time.Minute
++)
++
++type QueuedJob struct {
++	RunID     int64
++	Name      string
++	Labels    []string
++	Workflow  string
++	CreatedAt time.Time
++}
++
++func (s *Service) findLostJobs(ctx context.Context) {
++	if s.QueuedReader == nil {
++		return
++	}
++	s.mu.Lock()
++	now, cfg := s.now(), s.Cfg
++	if !s.lostJobsRead.IsZero() && now.Sub(s.lostJobsRead) < lostJobsEvery {
++		s.mu.Unlock()
++		return
++	}
++	s.lostJobsRead = now
++	s.mu.Unlock()
++	for _, repo := range cfg.GitHub.Repos {
++		readCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
++		queued, err := s.QueuedReader(readCtx, repo)
++		cancel()
++		if err != nil {
++			s.Log.Warn("could not list the queued jobs GitHub has; jobs it never told of wait for the next look", "repo", repo, "err", err)
++			continue
++		}
++		s.mu.Lock()
++		listed := map[string]bool{}
++		for _, q := range queued {
++			for _, pool := range cfg.Labels() {
++				if !slices.Contains(q.Labels, pool) {
++					continue
++				}
++				k := plan.RunKey(repo, pool, q.RunID, q.Name)
++				listed[k] = true
++				_, waiting := s.waiting[k]
++				_, acquired := s.acquired[k]
++				if waiting || acquired || now.Sub(q.CreatedAt) < lostJobsGrace {
++					continue
++				}
++				s.waiting[k] = plan.Job{Target: repo, Pool: pool, Repo: repo, QueueTime: q.CreatedAt, Name: q.Name,
++					Workflow: q.Workflow, RunID: q.RunID, SeenAt: now, HeardAt: now, Assigned: true, Lost: true}
++				s.Log.Warn("GitHub never told of a queued job; it waits now", "repo", repo, "pool", pool, "job", q.Name,
++					"run", q.RunID, "queued", q.CreatedAt.Format(time.RFC3339))
++			}
++		}
++		for k, j := range s.waiting {
++			if j.Lost && j.Repo == repo && !listed[k] {
++				delete(s.waiting, k)
++				s.Log.Info("a job GitHub never told of is no longer queued; forgot it", "repo", repo, "job", j.Name, "run", j.RunID)
++			}
++		}
++		s.mu.Unlock()
++	}
++}
+diff --git a/internal/coordinator/placement.go b/internal/coordinator/placement.go
+index 14093cb..0fbf24f 100644
+--- a/internal/coordinator/placement.go
++++ b/internal/coordinator/placement.go
+@@ -27,6 +27,7 @@ func (s *Service) Place(ctx context.Context) {
+ 	s.refreshLabels(ctx)
+ 	s.refreshRunWorkflows(ctx)
+ 	s.forgetClosedRuns(ctx)
++	s.findLostJobs(ctx)
+ 	s.refreshVMs(ctx)
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+diff --git a/internal/coordinator/reads.go b/internal/coordinator/reads.go
+index ce49511..6bb6c03 100644
+--- a/internal/coordinator/reads.go
++++ b/internal/coordinator/reads.go
+@@ -18,7 +18,10 @@ type reads struct {
+ 	// RunReader, set whenever GitHub's API can be read, says whether GitHub
+ 	// has closed a workflow run, cancelled or finished, and every job of it
+ 	// with it (closedruns.go).
+-	RunReader func(context.Context, string, int64) (bool, error)
++	RunReader    func(context.Context, string, int64) (bool, error)
++	QueuedReader func(context.Context, string) ([]QueuedJob, error)
++
++	lostJobsRead time.Time
+ 
+ 	runsChecked  map[workflowRun]time.Time
+ 	runReads     []time.Time
+diff --git a/internal/coordinator/serve.go b/internal/coordinator/serve.go
+index a4aa002..45d64f9 100644
+--- a/internal/coordinator/serve.go
++++ b/internal/coordinator/serve.go
+@@ -70,6 +70,7 @@ func Serve(ctx context.Context, cfg *config.Config, o ServeOptions) int {
+ 	// reads while an order rule does, VM reads of the Macs with tart places.
+ 	if o.API != nil {
+ 		svc.RunReader = o.API.RunClosed
++		svc.QueuedReader = o.API.QueuedJobs
+ 		svc.LabelReader = o.API.PullLabels
+ 		svc.WorkflowReader = o.API.RunWorkflow
+ 	}
+diff --git a/internal/plan/plan.go b/internal/plan/plan.go
+index 7e1f8e6..742231e 100644
+--- a/internal/plan/plan.go
++++ b/internal/plan/plan.go
+@@ -42,6 +42,8 @@ type Job struct {
+ 	// back after five minutes, so a job GitHub has long stopped mentioning
+ 	// may belong to a run it has closed.
+ 	HeardAt time.Time `json:"heardAt,omitempty"`
++	// Lost: no message told of the job; GitHub's API listed it as queued.
++	Lost bool `json:"lost,omitempty"`
+ 
+ 	// Filled in before planning, never saved.
+ 	// Size is the pool's size, or zero to use each place's own size.
