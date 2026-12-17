@@ -10,7 +10,7 @@ Cloud SDK, plus the agent rulebook and Claude's settings. Your own apps stay out
 | `hosts/home.nix` | The home both share: packages, session variables, the rulebook link, Claude's settings |
 | `hosts/mac.nix` | macOS settings, the Homebrew list and the Mac's Home Manager user |
 | `hosts/linux.nix` | The Linux home, the same under WSL and on a directly booted distro |
-| `pkgs/runner-up.nix` | The Mac's [runner-up](https://github.com/kunchenguid/runner-up) coordinator, patched until a release carries the fix |
+| `pkgs/runner-up.nix` | The Mac's [runner-up](https://github.com/kunchenguid/runner-up) coordinator, patched until a release carries the fix, and the agent that rebuilds its images |
 | `home/` | The rulebook every agent reads, and Claude's tracked settings |
 | `rebuild.sh` | Brings a machine to `origin/main` |
 | `windows.ps1` | Installs WSL Ubuntu 26.04 and writes `.wslconfig` |
@@ -67,5 +67,11 @@ runner-up runs GitHub Actions jobs in fresh Linux guests from Apple's
 - The coordinator reads `gh auth token` and stores no token; the account needs admin rights on each
   repository.
 - `runner-up status` lists places and waiting jobs; the log is `~/Library/Logs/runner-up.log`.
+- To rebuild IMAGE when its repository changes, clone that repository into
+  `~/Library/Application Support/runner-images/`. The clone is the agent's: it overwrites the files.
+  Every 10 minutes the agent fetches each clone's default branch. For a commit it has not tried, it
+  runs the clone's `.github/runner/build.sh` with the Mac kept awake, then stops the image builder
+  if that build started it. An unchanged branch runs nothing, and a failed build waits for the next
+  commit. The log is `~/Library/Logs/runner-images.log`.
 
 Once, after the first rebuild: `container system kernel set --recommended`.
