@@ -57,7 +57,7 @@
     casks = [
       "antigravity"
       "antigravity-cli"
-      "claude-code"
+      "claude-code@latest"
       "google-chrome"
       # A cask with args installs alone with --cask; a batch would resolve onedrive to a Linux-only formula.
       {
