@@ -9,7 +9,7 @@ Home configuration for a Mac (nix-darwin and Home Manager) and Linux (one Home M
 - Nothing WSL-only goes in [hosts/linux.nix](hosts/linux.nix). [windows.ps1](windows.ps1) stays one self-contained file that reads no sibling
 - Every PR body reports the total Nix+shell line count before and after, computed as `git ls-files '*.nix' '*.sh' | xargs wc -l | tail -1`; never claim "lean" unless that number went down
 - Code comments are one line, and only for a reason the code cannot show: a workaround, a constraint, a surprising behaviour. No history (that goes in the commit message), no steps, no restated code, no notes about other repositories
-- Drop `pkgs/runner-up-reliability.patch` once upstream caches Linux runner tarballs for Apple container places, bounds runner downloads, holds a sleep assertion while a place runs, pings its broker connection and finds queued jobs no scale-set message told of; check on each `runner-up` bump
+- Drop `pkgs/runner-up-reliability.patch` once upstream caches Linux runner tarballs for Apple container places, mounts shared read-only Git copies for them, bounds runner downloads, holds a sleep assertion while a place runs, pings its broker connection and finds queued jobs no scale-set message told of; check on each `runner-up` bump
 
 Never run `rebuild.sh`, `darwin-rebuild` or `home-manager switch` without being told to.
 Prove a change by building, not switching: `nix flake check`, and on the Mac `nix build .#darwinConfigurations.mac.system`.

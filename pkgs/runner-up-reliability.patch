@@ -12,16 +12,59 @@ index 905726d..129385b 100644
  		c, done := context.WithTimeout(context.Background(), 2*time.Minute)
  		defer done()
 diff --git a/internal/agent/container.go b/internal/agent/container.go
-index 0b3956c..bbf1faa 100644
+index 0b3956c..571e968 100644
 --- a/internal/agent/container.go
 +++ b/internal/agent/container.go
-@@ -53,12 +53,15 @@ os.execv(sys.executable, [sys.executable, path, "stdin"])
+@@ -5,7 +5,9 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"io"
++	"os"
+ 	"os/exec"
++	"path/filepath"
+ 	"runtime"
+ 	"strconv"
+ 	"strings"
+@@ -52,13 +54,51 @@ os.execv(sys.executable, [sys.executable, path, "stdin"])
+ 
  func appleContainerName(place string) string { return "runner-up-" + place }
  
++type gitMount struct {
++	name    string
++	hostDir string
++}
++
++// Each clone under RUNNER_UP_GIT_CACHE exposes its .git read-only so guest checkouts reuse host objects.
++func gitCacheMounts(root string) []gitMount {
++	if root == "" {
++		return nil
++	}
++	entries, err := os.ReadDir(root)
++	if err != nil {
++		return nil
++	}
++	var mounts []gitMount
++	for _, e := range entries {
++		name := e.Name()
++		if strings.ContainsAny(name, ",:\n\r") {
++			continue
++		}
++		gitDir, err := filepath.Abs(filepath.Join(root, name, ".git"))
++		if err != nil || strings.Contains(gitDir, ",") {
++			continue
++		}
++		if info, err := os.Stat(filepath.Join(gitDir, "objects")); err != nil || !info.IsDir() {
++			continue
++		}
++		mounts = append(mounts, gitMount{name: name, hostDir: gitDir})
++	}
++	return mounts
++}
++
  // appleContainerArgs run the place's guest: no secret is among them.
 -func appleContainerArgs(a *AgentRun) []string {
 -	return []string{"run", "--interactive", "--rm", "--init",
-+func appleContainerArgs(a *AgentRun, cacheDir string) []string {
++func appleContainerArgs(a *AgentRun, cacheDir string, gitMounts []gitMount) []string {
 +	args := []string{"run", "--interactive", "--rm", "--init",
  		"--name", appleContainerName(a.Place), "--label", "runner-up.place=" + a.Place,
  		"--cpus", strconv.Itoa(a.Cores), "--memory", strconv.Itoa(a.MemoryMB) + "M",
@@ -31,11 +74,14 @@ index 0b3956c..bbf1faa 100644
 +	if cacheDir != "" && !strings.Contains(cacheDir, ",") {
 +		args = append(args, "--mount", "type=bind,source="+cacheDir+",target=/opt/runner-up-cache,readonly")
 +	}
++	for _, m := range gitMounts {
++		args = append(args, "--mount", "type=bind,source="+m.hostDir+",target=/opt/runner-up-git/"+m.name+".git,readonly")
++	}
 +	return append(args, a.Image, "-c", containerBootstrap(containerGuestDir))
  }
  
  type appleContainerProvider struct{}
-@@ -71,7 +74,14 @@ func (p appleContainerProvider) run(ctx context.Context, a *AgentRun, jit string
+@@ -71,7 +111,14 @@ func (p appleContainerProvider) run(ctx context.Context, a *AgentRun, jit string
  	if err != nil {
  		return err
  	}
@@ -47,12 +93,12 @@ index 0b3956c..bbf1faa 100644
 +		}
 +		return err
 +	}
-+	cmd := exec.Command("container", appleContainerArgs(a, cacheDir)...)
++	cmd := exec.Command("container", appleContainerArgs(a, cacheDir, gitCacheMounts(os.Getenv("RUNNER_UP_GIT_CACHE")))...)
  	cmd.Stdin = strings.NewReader(strconv.Itoa(len(guest)) + "\n" + guest + jit + "\n")
  	cmd.Stdout, cmd.Stderr = out, out
  	if err := cmd.Start(); err != nil {
 diff --git a/internal/agent/container_test.go b/internal/agent/container_test.go
-index 89442d4..03d220c 100644
+index 89442d4..a7d4448 100644
 --- a/internal/agent/container_test.go
 +++ b/internal/agent/container_test.go
 @@ -96,9 +96,28 @@ func startContainerGuest(t *testing.T, dir string, a *AgentRun) (args []string,
@@ -130,11 +176,82 @@ index 89442d4..03d220c 100644
  	if err == nil || !strings.Contains(err.Error(), "no runner") {
  		t.Errorf("a guest that never started reported %v (%s)", err, out.String())
  	}
+@@ -395,6 +411,70 @@ print(g.registration(0, announce=False))
+ 	}
+ }
+ 
++func TestContainerGuestMountsAndConfiguresSharedGitCopies(t *testing.T) {
++	// Container places share host Git clones read-only so checkouts reuse host objects.
++	dir := standInContainer(t)
++	a := containerPlace(t)
++	pinStandInRunner(t, a)
++	gitRoot := t.TempDir()
++	os.MkdirAll(filepath.Join(gitRoot, "mcf-lake", ".git", "objects"), 0o755)
++	os.MkdirAll(filepath.Join(gitRoot, "not-a-repo"), 0o755)
++	t.Setenv("RUNNER_UP_GIT_CACHE", gitRoot)
++
++	args, _, stop := startContainerGuest(t, dir, a)
++	defer stop()
++
++	wantMount := "type=bind,source=" + filepath.Join(gitRoot, "mcf-lake", ".git") + ",target=/opt/runner-up-git/mcf-lake.git,readonly"
++	var mounts []string
++	for i := 0; i+1 < len(args); i++ {
++		if args[i] == "--mount" {
++			mounts = append(mounts, args[i+1])
++		}
++	}
++	found := false
++	for _, m := range mounts {
++		if m == wantMount {
++			found = true
++		}
++		if strings.Contains(m, "not-a-repo") {
++			t.Errorf("mounted non-git directory: %q", m)
++		}
++	}
++	if !found {
++		t.Errorf("shared git mount %q missing from %q", wantMount, mounts)
++	}
++
++	py := python(t)
++	work := t.TempDir()
++	guest := filepath.Join(work, "guest.py")
++	os.WriteFile(guest, []byte(filledGuest(t)), 0o600)
++	mountRoot := filepath.Join(work, "opt-git")
++	os.MkdirAll(filepath.Join(mountRoot, "mcf-lake.git", "objects"), 0o755)
++	tpl := filepath.Join(work, "tpl")
++	cfg := filepath.Join(work, "gitconfig")
++	script := `
++import importlib.util, sys
++spec = importlib.util.spec_from_file_location("guest", sys.argv[1])
++g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
++msgs = []
++g.configure_git_cache(sys.argv[2], sys.argv[3], sys.argv[4], say=msgs.append)
++print("\n".join(msgs))
++`
++	cmd := testrun.Command(t, py, "-I", "-c", script, guest, mountRoot, tpl, cfg)
++	out, err := cmd.CombinedOutput()
++	if err != nil || strings.TrimSpace(string(out)) != "using 1 shared git copy" {
++		t.Fatalf("configure_git_cache said %q (%v)", out, err)
++	}
++	alt, err := os.ReadFile(filepath.Join(tpl, "objects", "info", "alternates"))
++	if err != nil || strings.TrimSpace(string(alt)) != filepath.Join(mountRoot, "mcf-lake.git", "objects") {
++		t.Errorf("alternates = %q (%v)", alt, err)
++	}
++	gc, err := os.ReadFile(cfg)
++	if err != nil || !strings.Contains(string(gc), "templateDir = "+tpl) || !strings.Contains(string(gc), "directory = "+filepath.Join(mountRoot, "mcf-lake.git")) {
++		t.Errorf("gitconfig = %q (%v)", gc, err)
++	}
++}
++
+ func waitFor(t *testing.T, path string) {
+ 	t.Helper()
+ 	deadline := time.Now().Add(10 * time.Second)
 diff --git a/internal/agent/hyperv-guest.py b/internal/agent/hyperv-guest.py
-index 1b400bf..d7654e6 100644
+index 1b400bf..2344d6a 100644
 --- a/internal/agent/hyperv-guest.py
 +++ b/internal/agent/hyperv-guest.py
-@@ -129,20 +129,38 @@ def registration(fd, announce=True):
+@@ -129,28 +129,68 @@ def registration(fd, announce=True):
      raise RuntimeError("no registration from the agent")
  
  
@@ -180,7 +297,37 @@ index 1b400bf..d7654e6 100644
      subprocess.run(["chown", "-R", "runner:runner", runner], check=True)
      if LAUNCH["hook"]:
          with open(LAUNCH["hook"], "w") as f:
-@@ -205,7 +223,7 @@ def main():
+             f.write(LAUNCH["guard"])
+         os.chmod(LAUNCH["hook"], 0o755)
++    configure_git_cache(say=say)
+     return runner
+ 
+ 
++def configure_git_cache(root="/opt/runner-up-git", template="/opt/runner-up-git-template", gitconfig="/etc/gitconfig", say=None):
++    try:
++        entries = sorted(os.listdir(root))
++    except OSError:
++        return
++    repos = [os.path.join(root, name) for name in entries if name.endswith(".git") and os.path.isdir(os.path.join(root, name, "objects"))]
++    if not repos:
++        return
++    info = os.path.join(template, "objects", "info")
++    os.makedirs(info, exist_ok=True)
++    with open(os.path.join(info, "alternates"), "w") as f:
++        for repo in repos:
++            f.write(os.path.join(repo, "objects") + "\n")
++    with open(gitconfig, "a") as f:
++        f.write("\n[init]\n\ttemplateDir = %s\n[safe]\n" % template)
++        for repo in repos:
++            f.write("\tdirectory = %s\n" % repo)
++    if say:
++        say("using %d shared git %s" % (len(repos), "copy" if len(repos) == 1 else "copies"))
++
++
+ def image_environment(path="/etc/environment"):
+     """The variables a file like /etc/environment sets: NAME=value lines,
+     the value unquoted, as pam_env reads them."""
+@@ -205,7 +245,7 @@ def main():
  
      try:
          jit = registration(rfd, announce=not container)
