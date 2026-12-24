@@ -72,6 +72,7 @@ runner-up runs GitHub Actions jobs in fresh Linux guests from Apple's
   Every 10 minutes the agent fetches each clone's default branch. For a commit it has not tried, it
   runs the clone's `.github/runner/build.sh` with the Mac kept awake, then stops the image builder
   if that build started it. An unchanged branch runs nothing, and a failed build waits for the next
-  commit. The log is `~/Library/Logs/runner-images.log`.
+  commit. Container places also mount each clone's `.git` read-only so checkouts reuse its objects
+  instead of downloading full history. The log is `~/Library/Logs/runner-images.log`.
 
 Once, after the first rebuild: `container system kernel set --recommended`.

@@ -11,6 +11,7 @@
 let
   home = config.home.homeDirectory;
   setup = "${home}/Library/Application Support/runner-up/config.json";
+  runnerImages = "${home}/Library/Application Support/runner-images";
   patchedRunnerUp = runner-up.overrideAttrs (prev: {
     patches = (prev.patches or [ ]) ++ [ ./runner-up-reliability.patch ];
   });
@@ -52,7 +53,9 @@ in
         "--config"
         setup
       ];
-      EnvironmentVariables = environment;
+      EnvironmentVariables = environment // {
+        RUNNER_UP_GIT_CACHE = runnerImages;
+      };
       # Idle until the setup file exists, so a machine without one never respawns a failing coordinator.
       KeepAlive.PathState.${setup} = true;
       # A coordinator restart must leave running jobs' place runners alone.
@@ -83,7 +86,7 @@ in
     config = {
       ProgramArguments = [
         "${buildImages}/bin/runner-images"
-        "${home}/Library/Application Support/runner-images"
+        runnerImages
       ];
       EnvironmentVariables = environment;
       RunAtLoad = true;
