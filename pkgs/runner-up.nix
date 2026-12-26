@@ -22,10 +22,11 @@ let
   };
   buildImages = pkgs.writeShellApplication {
     name = "runner-images";
+    runtimeInputs = [ pkgs.coreutils ];
     text = ''
       shopt -s nullglob
       for clone in "$1"/*/; do
-        git -C "$clone" fetch --quiet origin HEAD || continue
+        GIT_SSH_COMMAND="ssh -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o BatchMode=yes" timeout 120s git -C "$clone" fetch --quiet origin HEAD || continue
         commit=$(git -C "$clone" rev-parse FETCH_HEAD)
         # One try per commit, so a build that always fails does not download again every ten minutes.
         [ "$commit" != "$(git -C "$clone" rev-parse --quiet --verify refs/last-build || true)" ] || continue
