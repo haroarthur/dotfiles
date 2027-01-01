@@ -11,7 +11,7 @@ Cloud SDK, plus the agent rulebook and Claude's settings. Your own apps stay out
 | `hosts/mac.nix` | macOS settings, the Homebrew list and the Mac's Home Manager user |
 | `hosts/linux.nix` | The Linux home, the same under WSL and on a directly booted distro |
 | `pkgs/runner-up.nix` | The Mac's [runner-up](https://github.com/kunchenguid/runner-up) coordinator, patched until a release carries the fix, and the agent that rebuilds its images |
-| `home/` | The rulebook every agent reads, and Claude's tracked settings |
+| `home/` | The rulebook every agent reads, Claude's tracked settings and Herdr's config seed |
 | `rebuild.sh` | Brings a machine to `origin/main` |
 | `windows.ps1` | Installs WSL Ubuntu 26.04 and writes `.wslconfig` |
 
