@@ -70,8 +70,9 @@ in
   launchd.agents.container = {
     enable = true;
     config = {
+      # `system start` derives CONTAINER_INSTALL_ROOT from this path, and plugins live under opt/container/libexec.
       ProgramArguments = [
-        "/opt/homebrew/bin/container"
+        "/opt/homebrew/opt/container/bin/container"
         "system"
         "start"
         "--disable-kernel-install"
