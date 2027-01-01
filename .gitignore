@@ -2,3 +2,7 @@ result
 result-*
 .direnv/
 .pre-commit-config.yaml
+
+# Only config.toml is tracked; Herdr writes sockets, logs and sessions beside it.
+home/.config/herdr/*
+!home/.config/herdr/config.toml

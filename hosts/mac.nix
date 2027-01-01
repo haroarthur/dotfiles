@@ -53,6 +53,7 @@
     brews = [
       "container"
       "ffmpeg"
+      "herdr"
     ];
     casks = [
       "antigravity"
@@ -73,7 +74,7 @@
     useUserPackages = true;
     extraSpecialArgs = { inherit user runner-up; };
     users.${user} =
-      { pkgs, ... }:
+      { lib, pkgs, ... }:
       {
         imports = [
           ./home.nix
@@ -86,8 +87,17 @@
         ];
         programs.zsh = {
           enable = true;
-          shellAliases.".." = "cd ..";
+          shellAliases = {
+            ".." = "cd ..";
+            cc = "claude --dangerously-skip-permissions";
+          };
         };
+        # Seeded, never linked: Herdr rewrites config.toml and keeps runtime files beside it.
+        home.activation.herdrConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          dir="''${XDG_CONFIG_HOME:-$HOME/.config}/herdr"
+          run ${pkgs.coreutils}/bin/install -d -m 0700 "$dir"
+          [ -e "$dir/config.toml" ] || [ -L "$dir/config.toml" ] || run ${pkgs.coreutils}/bin/install -m 0600 ${../home/.config/herdr/config.toml} "$dir/config.toml"
+        '';
       };
   };
 }
